@@ -1,4 +1,4 @@
-package com.minibank.minibank.unit.controller;
+package com.minibank.minibank.integration.controller;
 
 import com.minibank.minibank.controller.AccountController;
 import com.minibank.minibank.dto.AccountResponse;
