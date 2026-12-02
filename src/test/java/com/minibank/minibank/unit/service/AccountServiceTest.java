@@ -7,7 +7,7 @@ import com.minibank.minibank.entity.AccountStatus;
 import com.minibank.minibank.entity.AccountType;
 import com.minibank.minibank.exception.AccountNotFoundException;
 import com.minibank.minibank.repository.AccountRepository;
-import com.minibank.minibank.support.TestDataFactory;
+import com.minibank.minibank.util.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

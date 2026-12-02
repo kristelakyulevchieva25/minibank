@@ -22,6 +22,7 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 @RequiredArgsConstructor
 public class AccountService {
+    //remove it
     private static final long MIN_ACCOUNT_NUMBER = 1_000_000_000L;
     private static final long MAX_ACCOUNT_NUMBER = 10_000_000_000L; // upper bound is exclusive
     private final AccountRepository accountRepository;

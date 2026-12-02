@@ -1,4 +1,4 @@
-package com.minibank.minibank.support;
+package com.minibank.minibank.util;
 
 import com.minibank.minibank.entity.Account;
 import com.minibank.minibank.entity.AccountStatus;
