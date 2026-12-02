@@ -1,10 +1,12 @@
 package com.minibank.minibank.service;
 
+import com.minibank.minibank.constant.Constants;
 import com.minibank.minibank.dto.AccountResponse;
 import com.minibank.minibank.dto.CreateAccountRequest;
 import com.minibank.minibank.entity.Account;
 import com.minibank.minibank.entity.AccountStatus;
 import com.minibank.minibank.exception.AccountNotFoundException;
+import com.minibank.minibank.exception.AccountServiceException;
 import com.minibank.minibank.repository.AccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,8 +15,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
-import com.minibank.minibank.constant.Constants;
-import com.minibank.minibank.exception.AccountServiceException;
+import java.util.Optional;
+
 /**
  * Business logic for working with bank accounts.
  */
@@ -30,9 +32,10 @@ public class AccountService {
      *
      * @param request the request containing the account type
      * @return the created account
-     * @throws DataAccessException if the account cannot be saved
+     * @throws AccountServiceException if the account cannot be created
      */
-    public AccountResponse createAccount(CreateAccountRequest request) throws DataAccessException {
+    public AccountResponse createAccount(CreateAccountRequest request) throws AccountServiceException {
+        log.info("Creating account of type {}", request.type());
         try {
             Account account = new Account();
             account.setAccountNumber(generateAccountNumber());
@@ -42,9 +45,15 @@ public class AccountService {
             Account savedAccount = accountRepository.save(account);
             log.info("Account {} created with type {}", savedAccount.getAccountNumber(), savedAccount.getType());
             return AccountResponse.from(savedAccount);
+        } catch (AccountServiceException e) {
+            // already our own exception (from generateAccountNumber), pass it on unchanged
+            throw e;
         } catch (DataAccessException e) {
             log.error("Database error while creating account of type {}", request.type(), e);
-            throw e;
+            throw new AccountServiceException("Could not create account", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while creating account of type {}", request.type(), e);
+            throw new AccountServiceException("Unexpected error while creating account", e);
         }
     }
 
@@ -54,32 +63,45 @@ public class AccountService {
      * @param id the id of the account
      * @return the found account
      * @throws AccountNotFoundException if no account with this id exists
+     * @throws AccountServiceException  if the account cannot be read
      */
-    public AccountResponse getAccount(Long id) throws AccountNotFoundException {
+    public AccountResponse getAccount(Long id) throws AccountNotFoundException, AccountServiceException {
+        log.info("Getting account with id {}", id);
+        Optional<Account> account;
         try {
-            Account account = accountRepository.findById(id)
-                    .orElseThrow(() -> new AccountNotFoundException(id));
-            return AccountResponse.from(account);
-        } catch (AccountNotFoundException e) {
-            log.warn("Account with id {} not found", id);
-            throw e;
+            account = accountRepository.findById(id);
+        } catch (DataAccessException e) {
+            log.error("Database error while getting account with id {}", id, e);
+            throw new AccountServiceException("Could not get account with id " + id, e);
+        } catch (Exception e) {
+            log.error("Unexpected error while getting account with id {}", id, e);
+            throw new AccountServiceException("Unexpected error while getting account with id " + id, e);
         }
+        if (account.isEmpty()) {
+            log.warn("Account with id {} not found", id);
+            throw new AccountNotFoundException(id);
+        }
+        return AccountResponse.from(account.get());
     }
 
     /**
      * Returns all accounts.
      *
      * @return the list of all accounts
-     * @throws DataAccessException if the accounts cannot be read
+     * @throws AccountServiceException if the accounts cannot be read
      */
-    public List<AccountResponse> listAccounts() throws DataAccessException {
+    public List<AccountResponse> listAccounts() throws AccountServiceException {
+        log.info("Listing all accounts");
         try {
             return accountRepository.findAll().stream()
                     .map(AccountResponse::from)
                     .toList();
         } catch (DataAccessException e) {
             log.error("Database error while listing accounts", e);
-            throw e;
+            throw new AccountServiceException("Could not list accounts", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while listing accounts", e);
+            throw new AccountServiceException("Unexpected error while listing accounts", e);
         }
     }
 
