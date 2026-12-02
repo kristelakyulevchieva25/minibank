@@ -1,19 +1,18 @@
 package com.minibank.minibank.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
+import com.minibank.minibank.constant.ApiStatus;
 
 /**
  * Thrown when an account with the given id does not exist.
  */
-@ResponseStatus(HttpStatus.NOT_FOUND)
-public class AccountNotFoundException extends RuntimeException {
+public class AccountNotFoundException extends AccountServiceException {
+
     /**
-     * Creates the exception with a message that contains the missing account id.
+     * Creates the exception with status 404 and a message that contains the missing account id.
      *
      * @param id the id of the account that was not found
      */
     public AccountNotFoundException(Long id) {
-        super("Account with id " + id + " not found");
+        super(ApiStatus.NOT_FOUND, "Account with id " + id + " not found", null);
     }
 }
