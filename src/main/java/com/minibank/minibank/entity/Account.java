@@ -32,4 +32,18 @@ public class Account {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private AccountStatus status;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id")
+    private User owner;
+
+    @Column(name = "is_frozen", nullable = false, columnDefinition = "boolean default false")
+    private boolean frozen = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "frozen_by")
+    private Role frozenBy;
+
+    @Column(name = "is_permanent_freeze", nullable = false, columnDefinition = "boolean default false")
+    private boolean permanentFreeze = false;
 }
