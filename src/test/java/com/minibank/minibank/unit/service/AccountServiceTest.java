@@ -6,9 +6,12 @@ import com.minibank.minibank.dto.CreateAccountRequest;
 import com.minibank.minibank.entity.Account;
 import com.minibank.minibank.entity.AccountStatus;
 import com.minibank.minibank.entity.AccountType;
+import com.minibank.minibank.entity.User;
 import com.minibank.minibank.exception.AccountNotFoundException;
 import com.minibank.minibank.exception.AccountServiceException;
+import com.minibank.minibank.exception.UserNotFoundException;
 import com.minibank.minibank.repository.AccountRepository;
+import com.minibank.minibank.repository.UserRepository;
 import com.minibank.minibank.service.AccountService;
 import com.minibank.minibank.util.TestDataFactory;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +39,9 @@ public class AccountServiceTest {
     @Mock
     private AccountRepository accountRepository;
 
+    @Mock
+    private UserRepository userRepository;
+
     @InjectMocks
     private AccountService accountService;
 
@@ -44,17 +50,21 @@ public class AccountServiceTest {
 
     private Account firstAccount;
     private Account secondAccount;
+    private User owner;
 
     @BeforeEach
     void setUp() {
         firstAccount = TestDataFactory.createAccount(1L, "1111111111", AccountType.SAVINGS);
         secondAccount = TestDataFactory.createAccount(2L, "2222222222", AccountType.CHECKING);
+        owner = new User();
+        owner.setId(1L);
+        lenient().when(userRepository.findById(1L)).thenReturn(Optional.of(owner));
     }
 
     @Test
     void createAccount_whenValidRequest_returnsActiveAccountWithZeroBalance() {
         // given
-        CreateAccountRequest request = new CreateAccountRequest(AccountType.SAVINGS);
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.SAVINGS);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
@@ -72,9 +82,55 @@ public class AccountServiceTest {
     }
 
     @Test
+    void createAccount_whenValidRequest_setsOwnerOnAccount() {
+        // given
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.SAVINGS);
+        when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        accountService.createAccount(request);
+
+        // then
+        verify(accountRepository).save(accountCaptor.capture());
+        assertSame(owner, accountCaptor.getValue().getOwner());
+    }
+
+    @Test
+    void createAccount_whenUserNotFound_throwsUserNotFoundExceptionWithStatus404() {
+        // given
+        CreateAccountRequest request = new CreateAccountRequest(999L, AccountType.SAVINGS);
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
+
+        // when
+        UserNotFoundException exception = assertThrows(UserNotFoundException.class,
+                () -> accountService.createAccount(request));
+
+        // then
+        assertEquals("User with id 999 not found", exception.getMessage());
+        assertEquals(404, exception.getErrorResponse().status());
+        verify(accountRepository, never()).save(any());
+    }
+
+    @Test
+    void createAccount_whenUserLookupFails_throwsAccountServiceException() {
+        // given
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.SAVINGS);
+        when(userRepository.findById(1L))
+                .thenThrow(new DataAccessResourceFailureException("Database is down"));
+
+        // when
+        AccountServiceException exception = assertThrows(AccountServiceException.class,
+                () -> accountService.createAccount(request));
+
+        // then
+        assertEquals("Could not get user with id 1", exception.getMessage());
+        verify(accountRepository, never()).save(any());
+    }
+
+    @Test
     void createAccount_whenNoAccountsExist_usesFirstAccountNumber() {
         // given
-        CreateAccountRequest request = new CreateAccountRequest(AccountType.SAVINGS);
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.SAVINGS);
         when(accountRepository.findTopByOrderByAccountNumberDesc()).thenReturn(Optional.empty());
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -88,7 +144,7 @@ public class AccountServiceTest {
     @Test
     void createAccount_whenAccountsExist_usesBiggestNumberPlusOne() {
         // given
-        CreateAccountRequest request = new CreateAccountRequest(AccountType.CHECKING);
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.CHECKING);
         when(accountRepository.findTopByOrderByAccountNumberDesc()).thenReturn(Optional.of(secondAccount));
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -102,7 +158,7 @@ public class AccountServiceTest {
     @Test
     void createAccount_whenGeneratingNumberFails_throwsAccountServiceException() {
         // given
-        CreateAccountRequest request = new CreateAccountRequest(AccountType.SAVINGS);
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.SAVINGS);
         when(accountRepository.findTopByOrderByAccountNumberDesc())
                 .thenThrow(new DataAccessResourceFailureException("Database is down"));
 
@@ -118,7 +174,7 @@ public class AccountServiceTest {
     @Test
     void createAccount_whenDatabaseFails_throwsAccountServiceException() {
         // given
-        CreateAccountRequest request = new CreateAccountRequest(AccountType.SAVINGS);
+        CreateAccountRequest request = new CreateAccountRequest(1L, AccountType.SAVINGS);
         when(accountRepository.save(any(Account.class)))
                 .thenThrow(new DataAccessResourceFailureException("Database is down"));
 
@@ -136,7 +192,7 @@ public class AccountServiceTest {
     @EnumSource(AccountType.class)
     void createAccount_forEveryAccountType_createsActiveAccount(AccountType type) {
         // given
-        CreateAccountRequest request = new CreateAccountRequest(type);
+        CreateAccountRequest request = new CreateAccountRequest(1L, type);
         when(accountRepository.save(any(Account.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         // when
