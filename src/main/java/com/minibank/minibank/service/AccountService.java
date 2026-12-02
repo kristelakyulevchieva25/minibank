@@ -5,9 +5,12 @@ import com.minibank.minibank.dto.AccountResponse;
 import com.minibank.minibank.dto.CreateAccountRequest;
 import com.minibank.minibank.entity.Account;
 import com.minibank.minibank.entity.AccountStatus;
+import com.minibank.minibank.entity.User;
 import com.minibank.minibank.exception.AccountNotFoundException;
 import com.minibank.minibank.exception.AccountServiceException;
+import com.minibank.minibank.exception.UserNotFoundException;
 import com.minibank.minibank.repository.AccountRepository;
+import com.minibank.minibank.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -26,22 +29,27 @@ import java.util.Optional;
 public class AccountService {
 
     private final AccountRepository accountRepository;
+    private final UserRepository userRepository;
 
     /**
-     * Creates a new account with a unique account number, zero balance and ACTIVE status.
+     * Creates a new account for an existing user with a unique account number, zero balance and ACTIVE status.
      *
-     * @param request the request containing the account type
+     * @param request the request containing the owner id and the account type
      * @return the created account
+     * @throws UserNotFoundException   if the owner does not exist
      * @throws AccountServiceException if the account cannot be created
      */
-    public AccountResponse createAccount(CreateAccountRequest request) throws AccountServiceException {
-        log.info("Creating account of type {}", request.type());
+    public AccountResponse createAccount(CreateAccountRequest request)
+            throws UserNotFoundException, AccountServiceException {
+        log.info("Creating account of type {} for user {}", request.type(), request.userId());
+        User owner = findOwner(request.userId());
         try {
             Account account = new Account();
             account.setAccountNumber(generateAccountNumber());
             account.setBalance(BigDecimal.ZERO);
             account.setType(request.type());
             account.setStatus(AccountStatus.ACTIVE);
+            account.setOwner(owner);
             Account savedAccount = accountRepository.save(account);
             log.info("Account {} created with type {}", savedAccount.getAccountNumber(), savedAccount.getType());
             return AccountResponse.from(savedAccount);
@@ -103,6 +111,33 @@ public class AccountService {
             log.error("Unexpected error while listing accounts", e);
             throw new AccountServiceException("Unexpected error while listing accounts", e);
         }
+    }
+
+    /**
+     * Finds the user who will own the new account.
+     *
+     * @param userId the id of the user
+     * @return the found user
+     * @throws UserNotFoundException   if no user with this id exists
+     * @throws AccountServiceException if the user cannot be read
+     */
+    private User findOwner(Long userId) throws UserNotFoundException, AccountServiceException {
+        log.info("Looking for owner with id {}", userId);
+        Optional<User> owner;
+        try {
+            owner = userRepository.findById(userId);
+        } catch (DataAccessException e) {
+            log.error("Database error while getting user with id {}", userId, e);
+            throw new AccountServiceException("Could not get user with id " + userId, e);
+        } catch (Exception e) {
+            log.error("Unexpected error while getting user with id {}", userId, e);
+            throw new AccountServiceException("Unexpected error while getting user with id " + userId, e);
+        }
+        if (owner.isEmpty()) {
+            log.warn("User with id {} not found", userId);
+            throw new UserNotFoundException(userId);
+        }
+        return owner.get();
     }
 
     /**

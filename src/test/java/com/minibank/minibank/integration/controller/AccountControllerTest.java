@@ -7,6 +7,7 @@ import com.minibank.minibank.entity.AccountStatus;
 import com.minibank.minibank.entity.AccountType;
 import com.minibank.minibank.exception.AccountNotFoundException;
 import com.minibank.minibank.exception.AccountServiceException;
+import com.minibank.minibank.exception.UserNotFoundException;
 import com.minibank.minibank.service.AccountService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,7 +46,7 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\":\"SAVINGS\"}"))
+                        .content("{\"userId\":1,\"type\":\"SAVINGS\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.accountNumber").value("1234567890"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
@@ -61,6 +62,28 @@ class AccountControllerTest {
     }
 
     @Test
+    void createAccount_whenUserIdIsMissing_returns400() throws Exception {
+        // when and then
+        mockMvc.perform(post("/accounts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"type\":\"SAVINGS\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void createAccount_whenUserNotFound_returns404WithMessage() throws Exception {
+        // given
+        when(accountService.createAccount(any())).thenThrow(new UserNotFoundException(5L));
+
+        // when and then
+        mockMvc.perform(post("/accounts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":5,\"type\":\"SAVINGS\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("User with id 5 not found"));
+    }
+
+    @Test
     void createAccount_whenServiceThrowsAccountServiceException_returnsStatusFromException() throws Exception {
         // given
         when(accountService.createAccount(any()))
@@ -69,7 +92,7 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\":\"SAVINGS\"}"))
+                        .content("{\"userId\":1,\"type\":\"SAVINGS\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.message").value("Account already exists"));
@@ -84,7 +107,7 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"type\":\"SAVINGS\"}"))
+                        .content("{\"userId\":1,\"type\":\"SAVINGS\"}"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.message").value("Something went wrong while creating the account"));
     }
