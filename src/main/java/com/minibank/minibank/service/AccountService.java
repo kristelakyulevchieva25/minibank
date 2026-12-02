@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.concurrent.ThreadLocalRandom;
-
+import com.minibank.minibank.constant.Constants;
+import com.minibank.minibank.exception.AccountServiceException;
 /**
  * Business logic for working with bank accounts.
  */
@@ -22,9 +22,7 @@ import java.util.concurrent.ThreadLocalRandom;
 @Service
 @RequiredArgsConstructor
 public class AccountService {
-    //remove it
-    private static final long MIN_ACCOUNT_NUMBER = 1_000_000_000L;
-    private static final long MAX_ACCOUNT_NUMBER = 10_000_000_000L; // upper bound is exclusive
+
     private final AccountRepository accountRepository;
 
     /**
@@ -86,17 +84,25 @@ public class AccountService {
     }
 
     /**
-     * Generates a random 10-digit account number that is not used by any other account.
+     * Generates the next account number: the biggest existing number plus 1.
+     * If there are no accounts yet, the first number from {@link Constants#FIRST_ACCOUNT_NUMBER} is used.
      *
-     * @return a unique account number
+     * @return the new account number
+     * @throws AccountServiceException if the number cannot be generated
      */
     private String generateAccountNumber() {
-        String accountNumber;
-        do {
-            accountNumber = String.valueOf(
-                    ThreadLocalRandom.current().nextLong(MIN_ACCOUNT_NUMBER, MAX_ACCOUNT_NUMBER));
-        } while (accountRepository.existsByAccountNumber(accountNumber));
-        return accountNumber;
-
+        log.info("Generating a new account number");
+        try {
+            long nextNumber = accountRepository.findTopByOrderByAccountNumberDesc()
+                    .map(account -> Long.parseLong(account.getAccountNumber()) + 1)
+                    .orElse(Constants.FIRST_ACCOUNT_NUMBER);
+            return String.valueOf(nextNumber);
+        } catch (DataAccessException e) {
+            log.error("Database error while generating account number", e);
+            throw new AccountServiceException("Could not generate account number", e);
+        } catch (Exception e) {
+            log.error("Unexpected error while generating account number", e);
+            throw new AccountServiceException("Unexpected error while generating account number", e);
+        }
     }
 }
