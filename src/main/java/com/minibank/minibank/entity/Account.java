@@ -34,7 +34,7 @@ public class Account {
     private AccountStatus status;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id")
+    @JoinColumn(name = "user_id", nullable = false)
     private User owner;
 
     @Column(name = "is_frozen", nullable = false, columnDefinition = "boolean default false")
