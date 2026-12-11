@@ -53,12 +53,15 @@ class AccountControllerTest {
     }
 
     @Test
-    void createAccount_whenTypeIsMissing_returns400() throws Exception {
+    void createAccount_whenTypeIsMissing_returns400WithErrorResponse() throws Exception {
         // when and then
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest());
+                        .content("{\"userId\":1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.error").value("type: must not be null"));
     }
 
     @Test
