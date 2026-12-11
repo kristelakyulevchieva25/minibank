@@ -112,7 +112,7 @@ class AccountControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":1,\"type\":\"SAVINGS\"}"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong"));
+                .andExpect(jsonPath("$.message").value("Something went wrong while creating the account"));
     }
 
     @Test
@@ -150,7 +150,7 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(get("/accounts/1"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong"));
+                .andExpect(jsonPath("$.message").value("Something went wrong while getting the account"));
     }
 
     @Test
@@ -176,6 +176,6 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(get("/accounts"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong"));
+                .andExpect(jsonPath("$.message").value("Something went wrong while listing the accounts"));
     }
 }
