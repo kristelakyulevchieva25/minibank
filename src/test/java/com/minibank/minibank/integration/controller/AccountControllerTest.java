@@ -53,12 +53,15 @@ class AccountControllerTest {
     }
 
     @Test
-    void createAccount_whenTypeIsMissing_returns400() throws Exception {
+    void createAccount_whenTypeIsMissing_returns400WithErrorResponse() throws Exception {
         // when and then
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{}"))
-                .andExpect(status().isBadRequest());
+                        .content("{\"userId\":1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Validation failed"))
+                .andExpect(jsonPath("$.error").value("type: must not be null"));
     }
 
     @Test
@@ -109,7 +112,7 @@ class AccountControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"userId\":1,\"type\":\"SAVINGS\"}"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong while creating the account"));
+                .andExpect(jsonPath("$.message").value("Something went wrong"));
     }
 
     @Test
@@ -147,7 +150,7 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(get("/accounts/1"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong while getting the account"));
+                .andExpect(jsonPath("$.message").value("Something went wrong"));
     }
 
     @Test
@@ -173,6 +176,6 @@ class AccountControllerTest {
         // when and then
         mockMvc.perform(get("/accounts"))
                 .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong while listing the accounts"));
+                .andExpect(jsonPath("$.message").value("Something went wrong"));
     }
 }
