@@ -1,14 +1,11 @@
 package com.minibank.minibank.exception;
 
 import com.minibank.minibank.constant.ApiStatus;
-import com.minibank.minibank.dto.ErrorResponse;
 
 /**
- * Thrown when an account operation fails. It carries the error that is sent to the client.
+ * Thrown when an account operation fails.
  */
-public class AccountServiceException extends RuntimeException {
-
-    private final ErrorResponse errorResponse;
+public class AccountServiceException extends ApiException {
 
     /**
      * Creates the exception with status 500, a message and the original error.
@@ -28,16 +25,6 @@ public class AccountServiceException extends RuntimeException {
      * @param cause   the original exception that caused the problem, or null
      */
     public AccountServiceException(ApiStatus status, String message, Throwable cause) {
-        super(message, cause);
-        this.errorResponse = ErrorResponse.of(status, message, cause);
-    }
-
-    /**
-     * Returns the error that is sent to the client.
-     *
-     * @return the error response
-     */
-    public ErrorResponse getErrorResponse() {
-        return errorResponse;
+        super(status, message, cause);
     }
 }
