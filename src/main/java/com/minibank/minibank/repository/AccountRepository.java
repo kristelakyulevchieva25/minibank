@@ -1,10 +1,22 @@
 package com.minibank.minibank.repository;
 
 import com.minibank.minibank.entity.Account;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
 
 public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findTopByOrderByAccountNumberDesc();
+
+    /**
+     * Finds an account and locks its row in the database until the current transaction ends.
+     * A second request for the same account waits, so two operations cannot read the same old balance.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select a from Account a where a.id = :id")
+    Optional<Account> findByIdForUpdate(@Param("id") Long id);
 }

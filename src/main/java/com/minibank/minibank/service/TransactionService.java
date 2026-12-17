@@ -1,0 +1,148 @@
+package com.minibank.minibank.service;
+
+import com.minibank.minibank.dto.TransactionResponse;
+import com.minibank.minibank.entity.Account;
+import com.minibank.minibank.entity.AccountStatus;
+import com.minibank.minibank.entity.Transaction;
+import com.minibank.minibank.entity.TransactionStatus;
+import com.minibank.minibank.entity.TransactionType;
+import com.minibank.minibank.exception.AccountNotActiveException;
+import com.minibank.minibank.exception.AccountNotFoundException;
+import com.minibank.minibank.exception.AccountServiceException;
+import com.minibank.minibank.exception.InsufficientFundsException;
+import com.minibank.minibank.repository.AccountRepository;
+import com.minibank.minibank.repository.TransactionRepository;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+/**
+ * Business logic for deposits and withdrawals.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class TransactionService {
+
+    private final AccountRepository accountRepository;
+    private final TransactionRepository transactionRepository;
+
+    /**
+     * Adds money to an account and saves a DEPOSIT transaction.
+     *
+     * @param accountId the id of the account
+     * @param amount    the amount to add, bigger than zero
+     * @return the saved transaction with the new balance
+     * @throws AccountNotFoundException  if the account does not exist
+     * @throws AccountNotActiveException if the account is not active or is frozen
+     * @throws AccountServiceException   if the deposit cannot be saved
+     */
+    @Transactional
+    public TransactionResponse deposit(Long accountId, BigDecimal amount)
+            throws AccountNotFoundException, AccountNotActiveException, AccountServiceException {
+        log.info("Depositing {} to account {}", amount, accountId);
+        Account account = findActiveAccountForUpdate(accountId);
+        try {
+            account.setBalance(account.getBalance().add(amount));
+            accountRepository.save(account);
+            Transaction saved = transactionRepository.save(
+                    buildTransaction(null, account, amount, TransactionType.DEPOSIT));
+            log.info("Deposited {} to account {}, new balance {}", amount, accountId, account.getBalance());
+            return TransactionResponse.from(saved, account.getBalance());
+        } catch (DataAccessException e) {
+            log.error("Database error while depositing to account {}", accountId, e);
+            throw new AccountServiceException("Could not deposit to account " + accountId, e);
+        } catch (Exception e) {
+            log.error("Unexpected error while depositing to account {}", accountId, e);
+            throw new AccountServiceException("Unexpected error while depositing to account " + accountId, e);
+        }
+    }
+
+    /**
+     * Takes money from an account and saves a WITHDRAWAL transaction.
+     *
+     * @param accountId the id of the account
+     * @param amount    the amount to take, bigger than zero
+     * @return the saved transaction with the new balance
+     * @throws AccountNotFoundException   if the account does not exist
+     * @throws AccountNotActiveException  if the account is not active or is frozen
+     * @throws InsufficientFundsException if the balance is smaller than the amount
+     * @throws AccountServiceException    if the withdrawal cannot be saved
+     */
+    @Transactional
+    public TransactionResponse withdraw(Long accountId, BigDecimal amount)
+            throws AccountNotFoundException, AccountNotActiveException,
+            InsufficientFundsException, AccountServiceException {
+        log.info("Withdrawing {} from account {}", amount, accountId);
+        Account account = findActiveAccountForUpdate(accountId);
+        if (account.getBalance().compareTo(amount) < 0) {
+            log.warn("Account {} has insufficient funds for {}", accountId, amount);
+            throw new InsufficientFundsException(accountId);
+        }
+        try {
+            account.setBalance(account.getBalance().subtract(amount));
+            accountRepository.save(account);
+            Transaction saved = transactionRepository.save(
+                    buildTransaction(account, null, amount, TransactionType.WITHDRAWAL));
+            log.info("Withdrew {} from account {}, new balance {}", amount, accountId, account.getBalance());
+            return TransactionResponse.from(saved, account.getBalance());
+        } catch (DataAccessException e) {
+            log.error("Database error while withdrawing from account {}", accountId, e);
+            throw new AccountServiceException("Could not withdraw from account " + accountId, e);
+        } catch (Exception e) {
+            log.error("Unexpected error while withdrawing from account {}", accountId, e);
+            throw new AccountServiceException("Unexpected error while withdrawing from account " + accountId, e);
+        }
+    }
+
+    /**
+     * Finds an account, locks it and checks that it can be used.
+     *
+     * @param accountId the id of the account
+     * @return the locked account
+     * @throws AccountNotFoundException  if the account does not exist
+     * @throws AccountNotActiveException if the account is not active or is frozen
+     * @throws AccountServiceException   if the account cannot be read
+     */
+    private Account findActiveAccountForUpdate(Long accountId)
+            throws AccountNotFoundException, AccountNotActiveException, AccountServiceException {
+        Optional<Account> account;
+        try {
+            account = accountRepository.findByIdForUpdate(accountId);
+        } catch (DataAccessException e) {
+            log.error("Database error while getting account with id {}", accountId, e);
+            throw new AccountServiceException("Could not get account with id " + accountId, e);
+        } catch (Exception e) {
+            log.error("Unexpected error while getting account with id {}", accountId, e);
+            throw new AccountServiceException("Unexpected error while getting account with id " + accountId, e);
+        }
+        if (account.isEmpty()) {
+            log.warn("Account with id {} not found", accountId);
+            throw new AccountNotFoundException(accountId);
+        }
+        Account found = account.get();
+        if (found.getStatus() != AccountStatus.ACTIVE || found.isFrozen()) {
+            log.warn("Account {} is not active or is frozen", accountId);
+            throw new AccountNotActiveException(accountId);
+        }
+        return found;
+    }
+
+    /**
+     * Creates a successful transaction. A deposit has only a target account, a withdrawal only a source account.
+     */
+    private Transaction buildTransaction(Account from, Account to, BigDecimal amount, TransactionType type) {
+        Transaction transaction = new Transaction();
+        transaction.setFromAccount(from);
+        transaction.setToAccount(to);
+        transaction.setAmount(amount);
+        transaction.setType(type);
+        transaction.setStatus(TransactionStatus.SUCCESSFUL);
+        return transaction;
+    }
+}
