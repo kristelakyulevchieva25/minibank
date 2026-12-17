@@ -45,6 +45,8 @@ Tests use an in-memory H2 database (`test` profile), so Docker is not needed. Th
 | POST   | `/accounts`      | Create an account for a user (`userId`, `type`) |
 | GET    | `/accounts/{id}` | Get an account by id                            |
 | GET    | `/accounts`      | List all accounts                               |
+| POST   | `/accounts/{id}/deposit`  | Add money to an account (`amount`)      |
+| POST   | `/accounts/{id}/withdraw` | Take money from an account (`amount`)   |
 
 ## Data model
 
