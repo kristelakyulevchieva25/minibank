@@ -3,6 +3,7 @@ package com.minibank.minibank.controller;
 import com.minibank.minibank.constant.ApiStatus;
 import com.minibank.minibank.dto.AmountRequest;
 import com.minibank.minibank.dto.TransactionResponse;
+import com.minibank.minibank.dto.TransferRequest;
 import com.minibank.minibank.exception.ApiException;
 import com.minibank.minibank.service.TransactionService;
 import com.minibank.minibank.util.ErrorResponseUtil;
@@ -13,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 /**
- * REST endpoints for deposits and withdrawals.
+ * REST endpoints for deposits, withdrawals and transfers.
  */
 @Slf4j
 @RestController
@@ -62,6 +63,28 @@ public class TransactionController {
         } catch (Exception e) {
             log.error("Unexpected error while withdrawing from account {}", accountId, e);
             return ErrorResponseUtil.unexpectedError("Something went wrong while withdrawing", e);
+        }
+    }
+
+    /**
+     * Moves money from this account to another one.
+     *
+     * @param accountId the id of the account that sends the money
+     * @param request   the request containing the target account number and the amount
+     * @return 201 with the transaction, or the error from the service (for example 400, 404 or 409)
+     */
+    @PostMapping("/transfer")
+    public ResponseEntity<?> transfer(@PathVariable Long accountId, @Valid @RequestBody TransferRequest request) {
+        log.info("Request to transfer {} from account {}", request.amount(), accountId);
+        try {
+            TransactionResponse response =
+                    transactionService.transfer(accountId, request.toAccountNumber(), request.amount());
+            return ResponseEntity.status(ApiStatus.CREATED.getCode()).body(response);
+        } catch (ApiException e) {
+            return ErrorResponseUtil.toResponse(e);
+        } catch (Exception e) {
+            log.error("Unexpected error while transferring from account {}", accountId, e);
+            return ErrorResponseUtil.unexpectedError("Something went wrong while transferring", e);
         }
     }
 }
