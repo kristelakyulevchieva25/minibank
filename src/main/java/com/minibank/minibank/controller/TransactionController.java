@@ -2,10 +2,10 @@ package com.minibank.minibank.controller;
 
 import com.minibank.minibank.constant.ApiStatus;
 import com.minibank.minibank.dto.AmountRequest;
-import com.minibank.minibank.dto.ErrorResponse;
 import com.minibank.minibank.dto.TransactionResponse;
 import com.minibank.minibank.exception.ApiException;
 import com.minibank.minibank.service.TransactionService;
+import com.minibank.minibank.util.ErrorResponseUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,10 +37,10 @@ public class TransactionController {
             TransactionResponse response = transactionService.deposit(accountId, request.amount());
             return ResponseEntity.status(ApiStatus.CREATED.getCode()).body(response);
         } catch (ApiException e) {
-            return toResponse(e);
+            return ErrorResponseUtil.toResponse(e);
         } catch (Exception e) {
             log.error("Unexpected error while depositing to account {}", accountId, e);
-            return unexpectedError("Something went wrong while depositing", e);
+            return ErrorResponseUtil.unexpectedError("Something went wrong while depositing", e);
         }
     }
 
@@ -58,26 +58,10 @@ public class TransactionController {
             TransactionResponse response = transactionService.withdraw(accountId, request.amount());
             return ResponseEntity.status(ApiStatus.CREATED.getCode()).body(response);
         } catch (ApiException e) {
-            return toResponse(e);
+            return ErrorResponseUtil.toResponse(e);
         } catch (Exception e) {
             log.error("Unexpected error while withdrawing from account {}", accountId, e);
-            return unexpectedError("Something went wrong while withdrawing", e);
+            return ErrorResponseUtil.unexpectedError("Something went wrong while withdrawing", e);
         }
-    }
-
-    /**
-     * Turns the error prepared by the service into an HTTP response.
-     */
-    private ResponseEntity<ErrorResponse> toResponse(ApiException e) {
-        ErrorResponse errorResponse = e.getErrorResponse();
-        return ResponseEntity.status(errorResponse.status()).body(errorResponse);
-    }
-
-    /**
-     * Builds a 500 response for an error that the service did not prepare.
-     */
-    private ResponseEntity<ErrorResponse> unexpectedError(String message, Exception e) {
-        ErrorResponse errorResponse = ErrorResponse.of(ApiStatus.INTERNAL_SERVER_ERROR, message, e);
-        return ResponseEntity.status(errorResponse.status()).body(errorResponse);
     }
 }

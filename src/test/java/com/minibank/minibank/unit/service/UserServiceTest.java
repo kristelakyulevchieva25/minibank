@@ -147,4 +147,44 @@ class UserServiceTest {
         // then
         assertEquals("Could not get user with id 1", exception.getMessage());
     }
+
+    @Test
+    void registerUser_whenUnexpectedErrorOnSave_throwsUserServiceException() {
+        // given
+        when(userRepository.existsByEmail("ana@mail.com")).thenReturn(false);
+        when(passwordEncoder.encode("secret123")).thenThrow(new IllegalStateException("boom"));
+
+        // when
+        UserServiceException exception = assertThrows(UserServiceException.class,
+                () -> userService.registerUser(request));
+
+        // then
+        assertEquals("Unexpected error while registering user", exception.getMessage());
+    }
+
+    @Test
+    void registerUser_whenUnexpectedErrorOnEmailCheck_throwsUserServiceException() {
+        // given
+        when(userRepository.existsByEmail("ana@mail.com")).thenThrow(new IllegalStateException("boom"));
+
+        // when
+        UserServiceException exception = assertThrows(UserServiceException.class,
+                () -> userService.registerUser(request));
+
+        // then
+        assertEquals("Unexpected error while checking the email", exception.getMessage());
+    }
+
+    @Test
+    void getUser_whenUnexpectedError_throwsUserServiceException() {
+        // given
+        when(userRepository.findById(1L)).thenThrow(new IllegalStateException("boom"));
+
+        // when
+        UserServiceException exception = assertThrows(UserServiceException.class,
+                () -> userService.getUser(1L));
+
+        // then
+        assertEquals("Unexpected error while getting user with id 1", exception.getMessage());
+    }
 }

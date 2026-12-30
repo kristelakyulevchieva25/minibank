@@ -57,12 +57,12 @@ public class GlobalExceptionHandler {
     }
 
     /**
-     * Handles every other error that nobody expected.
+     * Handles every other error that nobody expected. The details are only logged.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) {
         log.error("Unexpected error", e);
-        return build(ApiStatus.INTERNAL_SERVER_ERROR, "Something went wrong", e.getMessage());
+        return build(ApiStatus.INTERNAL_SERVER_ERROR, "Something went wrong", null);
     }
 
     private ResponseEntity<ErrorResponse> build(ApiStatus status, String message, String error) {

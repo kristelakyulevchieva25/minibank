@@ -46,14 +46,17 @@ public class TransactionService {
     public TransactionResponse deposit(Long accountId, BigDecimal amount)
             throws AccountNotFoundException, AccountNotActiveException, AccountServiceException {
         log.info("Depositing {} to account {}", amount, accountId);
-        Account account = findActiveAccountForUpdate(accountId);
         try {
+            Account account = findActiveAccountForUpdate(accountId);
             account.setBalance(account.getBalance().add(amount));
             accountRepository.save(account);
             Transaction saved = transactionRepository.save(
                     buildTransaction(null, account, amount, TransactionType.DEPOSIT));
             log.info("Deposited {} to account {}, new balance {}", amount, accountId, account.getBalance());
             return TransactionResponse.from(saved, account.getBalance());
+        } catch (AccountServiceException e) {
+            // already our own exception, pass it on unchanged
+            throw e;
         } catch (DataAccessException e) {
             log.error("Database error while depositing to account {}", accountId, e);
             throw new AccountServiceException("Could not deposit to account " + accountId, e);
@@ -79,18 +82,21 @@ public class TransactionService {
             throws AccountNotFoundException, AccountNotActiveException,
             InsufficientFundsException, AccountServiceException {
         log.info("Withdrawing {} from account {}", amount, accountId);
-        Account account = findActiveAccountForUpdate(accountId);
-        if (account.getBalance().compareTo(amount) < 0) {
-            log.warn("Account {} has insufficient funds for {}", accountId, amount);
-            throw new InsufficientFundsException(accountId);
-        }
         try {
+            Account account = findActiveAccountForUpdate(accountId);
+            if (account.getBalance().compareTo(amount) < 0) {
+                log.warn("Account {} has insufficient funds for {}", accountId, amount);
+                throw new InsufficientFundsException(accountId);
+            }
             account.setBalance(account.getBalance().subtract(amount));
             accountRepository.save(account);
             Transaction saved = transactionRepository.save(
                     buildTransaction(account, null, amount, TransactionType.WITHDRAWAL));
             log.info("Withdrew {} from account {}, new balance {}", amount, accountId, account.getBalance());
             return TransactionResponse.from(saved, account.getBalance());
+        } catch (AccountServiceException e) {
+            // already our own exception, pass it on unchanged
+            throw e;
         } catch (DataAccessException e) {
             log.error("Database error while withdrawing from account {}", accountId, e);
             throw new AccountServiceException("Could not withdraw from account " + accountId, e);
@@ -111,6 +117,7 @@ public class TransactionService {
      */
     private Account findActiveAccountForUpdate(Long accountId)
             throws AccountNotFoundException, AccountNotActiveException, AccountServiceException {
+        log.info("Looking for active account with id {}", accountId);
         Optional<Account> account;
         try {
             account = accountRepository.findByIdForUpdate(accountId);

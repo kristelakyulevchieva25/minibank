@@ -185,4 +185,73 @@ class TransactionServiceTest {
         assertThrows(AccountNotActiveException.class,
                 () -> transactionService.withdraw(1L, new BigDecimal("10.00")));
     }
+
+    @Test
+    void deposit_whenUnexpectedError_throwsAccountServiceException() {
+        // given
+        doThrow(new IllegalStateException("boom"))
+                .when(transactionRepository).save(any(Transaction.class));
+
+        // when
+        AccountServiceException exception = assertThrows(AccountServiceException.class,
+                () -> transactionService.deposit(1L, new BigDecimal("10.00")));
+
+        // then
+        assertEquals("Unexpected error while depositing to account 1", exception.getMessage());
+    }
+
+    @Test
+    void withdraw_whenDatabaseFails_throwsAccountServiceException() {
+        // given
+        doThrow(new DataAccessResourceFailureException("db down"))
+                .when(transactionRepository).save(any(Transaction.class));
+
+        // when
+        AccountServiceException exception = assertThrows(AccountServiceException.class,
+                () -> transactionService.withdraw(1L, new BigDecimal("10.00")));
+
+        // then
+        assertEquals("Could not withdraw from account 1", exception.getMessage());
+    }
+
+    @Test
+    void withdraw_whenUnexpectedError_throwsAccountServiceException() {
+        // given
+        doThrow(new IllegalStateException("boom"))
+                .when(transactionRepository).save(any(Transaction.class));
+
+        // when
+        AccountServiceException exception = assertThrows(AccountServiceException.class,
+                () -> transactionService.withdraw(1L, new BigDecimal("10.00")));
+
+        // then
+        assertEquals("Unexpected error while withdrawing from account 1", exception.getMessage());
+    }
+
+    @Test
+    void deposit_whenDatabaseFailsOnAccountLookup_throwsAccountServiceException() {
+        // given
+        when(accountRepository.findByIdForUpdate(1L))
+                .thenThrow(new DataAccessResourceFailureException("db down"));
+
+        // when
+        AccountServiceException exception = assertThrows(AccountServiceException.class,
+                () -> transactionService.deposit(1L, new BigDecimal("10.00")));
+
+        // then
+        assertEquals("Could not get account with id 1", exception.getMessage());
+    }
+
+    @Test
+    void deposit_whenUnexpectedErrorOnAccountLookup_throwsAccountServiceException() {
+        // given
+        when(accountRepository.findByIdForUpdate(1L)).thenThrow(new IllegalStateException("boom"));
+
+        // when
+        AccountServiceException exception = assertThrows(AccountServiceException.class,
+                () -> transactionService.deposit(1L, new BigDecimal("10.00")));
+
+        // then
+        assertEquals("Unexpected error while getting account with id 1", exception.getMessage());
+    }
 }
