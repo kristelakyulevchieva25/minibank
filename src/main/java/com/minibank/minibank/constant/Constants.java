@@ -22,6 +22,12 @@ public final class Constants {
     /** The time zone used to turn a date into a moment in time. */
     public static final String BANK_TIME_ZONE = "Europe/Sofia";
 
+    /** After this many wrong passwords the user is locked. */
+    public static final int MAX_FAILED_LOGINS = 5;
+
+    /** How long the user stays locked. */
+    public static final int LOCK_MINUTES = 15;
+
     private Constants() {
     }
 }
