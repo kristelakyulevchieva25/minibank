@@ -10,7 +10,7 @@ import java.math.BigDecimal;
 
 // Not @Value: @Value makes fields final and removes setters/no-args constructor, which JPA needs.
 @Entity
-@Table(name = "accounts")
+@Table(name = "accounts", indexes = @Index(name = "idx_accounts_user", columnList = "user_id"))
 @Getter
 @Setter
 @NoArgsConstructor
