@@ -13,6 +13,13 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findTopByOrderByAccountNumberDesc();
 
     /**
+     * Finds only the id of an account by its number. The account itself is not loaded,
+     * so it can be locked and read fresh afterwards.
+     */
+    @Query("select a.id from Account a where a.accountNumber = :accountNumber")
+    Optional<Long> findIdByAccountNumber(@Param("accountNumber") String accountNumber);
+
+    /**
      * Finds an account and locks its row in the database until the current transaction ends.
      * A second request for the same account waits, so two operations cannot read the same old balance.
      */
