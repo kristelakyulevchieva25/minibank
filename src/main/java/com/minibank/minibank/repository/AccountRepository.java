@@ -7,10 +7,15 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findTopByOrderByAccountNumberDesc();
+
+    boolean existsByIdAndOwnerId(Long id, Long ownerId);
+
+    List<Account> findByOwnerIdOrderById(Long ownerId);
 
     /**
      * Finds only the id of an account by its number. The account itself is not loaded,
